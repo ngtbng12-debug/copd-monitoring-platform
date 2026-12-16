@@ -1,0 +1,7 @@
+# Nguyên tắc quyền tối thiểu: thiết bị chỉ được GHI dữ liệu, backend chỉ được ĐỌC.
+user backend
+topic read copd/#
+topic read $SYS/#
+
+user device
+topic write copd/+/data

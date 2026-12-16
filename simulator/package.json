@@ -1,0 +1,9 @@
+{
+  "name": "copd-device-simulator",
+  "version": "1.0.0",
+  "description": "Giả lập ESP32-S3 COPD Monitor gửi dữ liệu MQTT",
+  "type": "module",
+  "main": "simulator.js",
+  "scripts": { "start": "node simulator.js" },
+  "dependencies": { "mqtt": "^5.10.3" }
+}
