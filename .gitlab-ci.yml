@@ -1,0 +1,49 @@
+# Pipeline GitLab CI tương đương (khi mirror repo sang GitLab).
+stages: [test, build, scan, e2e, deploy]
+
+variables:
+  IMAGE: $CI_REGISTRY_IMAGE/copd-backend
+  TAG: $CI_COMMIT_SHORT_SHA
+
+backend-test:
+  stage: test
+  image: node:22-alpine
+  cache: { key: { files: [backend/package-lock.json] }, paths: [backend/node_modules] }
+  script:
+    - cd backend && npm ci && npm run lint && npm test && npm audit --omit=dev --audit-level=high
+
+build-image:
+  stage: build
+  image: docker:27
+  services: [docker:27-dind]
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build --build-arg APP_VERSION=$TAG -t $IMAGE:$TAG backend
+    - docker push $IMAGE:$TAG
+
+trivy-scan:
+  stage: scan
+  image: { name: aquasec/trivy:0.58.1, entrypoint: [""] }
+  variables: { TRIVY_USERNAME: $CI_REGISTRY_USER, TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD }
+  script:
+    - trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 $IMAGE:$TAG
+
+e2e:
+  stage: e2e
+  image: docker:27
+  services: [docker:27-dind]
+  before_script: [apk add --no-cache bash curl nodejs openssl]
+  variables: { API_HOST: docker }
+  script:
+    - BACKEND_TAG=$TAG bash scripts/linux/e2e-test.sh
+
+deploy-prod:
+  stage: deploy
+  image: alpine:3.21
+  when: manual
+  rules: [{ if: '$CI_COMMIT_BRANCH == "main"' }]
+  environment: production
+  before_script: [apk add --no-cache openssh-client]
+  script:
+    - install -m 600 "$DEPLOY_SSH_KEY" key
+    - ssh -i key -o StrictHostKeyChecking=accept-new deploy@$DEPLOY_HOST "cd /opt/copd && ./scripts/linux/deploy.sh $TAG"
