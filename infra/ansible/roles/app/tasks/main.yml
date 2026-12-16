@@ -1,0 +1,41 @@
+- name: Cài git
+  ansible.builtin.apt: { name: git, state: present }
+
+- name: Tạo thư mục ứng dụng
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    mode: "0750"
+
+- name: Lấy mã nguồn (compose, cấu hình, script vận hành)
+  ansible.builtin.git:
+    repo: "{{ repo_url }}"
+    dest: "{{ app_dir }}"
+    version: "{{ app_version }}"
+  become_user: "{{ ansible_user }}"
+
+- name: Tạo .env với secret ngẫu nhiên nếu chưa có (không ghi đè)
+  ansible.builtin.command: ./scripts/linux/gen-env.sh
+  args:
+    chdir: "{{ app_dir }}"
+    creates: "{{ app_dir }}/.env"
+  become_user: "{{ ansible_user }}"
+
+- name: Khởi động hệ thống
+  ansible.builtin.command: docker compose up -d --build --wait
+  args: { chdir: "{{ app_dir }}" }
+  become_user: "{{ ansible_user }}"
+  changed_when: true
+
+- name: Cài cron backup + health check
+  ansible.builtin.command: ./scripts/linux/install-cron.sh
+  args: { chdir: "{{ app_dir }}" }
+  become_user: "{{ ansible_user }}"
+  changed_when: true
+
+- name: Kiểm tra sức khoẻ sau khi dựng
+  ansible.builtin.command: ./scripts/linux/healthcheck.sh
+  args: { chdir: "{{ app_dir }}" }
+  become_user: "{{ ansible_user }}"
+  changed_when: false

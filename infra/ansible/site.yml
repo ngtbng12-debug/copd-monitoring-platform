@@ -1,0 +1,10 @@
+# Dựng 1 VM Linux mới thành server chạy hệ thống:
+#   ansible-playbook site.yml                 # toàn bộ
+#   ansible-playbook site.yml --tags hardening
+- name: Provision COPD monitoring server
+  hosts: copd_servers
+  become: true
+  roles:
+    - { role: hardening, tags: [hardening] }
+    - { role: docker, tags: [docker] }
+    - { role: app, tags: [app] }
