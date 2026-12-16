@@ -1,0 +1,12 @@
+.env
+node_modules/
+coverage/
+backups/
+infra/k8s/overlays/*/secrets.env
+firmware/copd_monitor/secrets.h
+mobile/build/
+mobile/.dart_tool/
+mobile/.idea/
+mobile/.flutter-plugins-dependencies
+*.iml
+.DS_Store
