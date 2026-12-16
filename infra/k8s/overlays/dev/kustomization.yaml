@@ -1,0 +1,31 @@
+# Môi trường dev: Docker Desktop Kubernetes / kind / minikube
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+secretGenerator:
+  - name: copd-secrets
+    namespace: copd
+    envs: [secrets.env]     # tạo từ secrets.env.example, file này bị .gitignore
+images:
+  - name: ghcr.io/ngtbng12-debug/copd-backend
+    newTag: main
+patches:
+  - target: { kind: Deployment, name: backend }
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  - target: { kind: HorizontalPodAutoscaler, name: backend }
+    patch: |
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+  - target: { kind: Service, name: mosquitto }
+    patch: |
+      - op: add
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 31883

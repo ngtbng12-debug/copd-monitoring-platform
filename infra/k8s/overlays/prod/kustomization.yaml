@@ -1,0 +1,43 @@
+# Môi trường production: image pin theo version, TLS, MQTT qua LoadBalancer.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+secretGenerator:
+  - name: copd-secrets
+    namespace: copd
+    envs: [secrets.env]
+images:
+  - name: ghcr.io/ngtbng12-debug/copd-backend
+    newTag: v2.0.0
+patches:
+  - target: { kind: Deployment, name: backend }
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: { cpu: 250m, memory: 192Mi }
+          limits: { cpu: "1", memory: 384Mi }
+  - target: { kind: ConfigMap, name: backend-config }
+    patch: |
+      - op: replace
+        path: /data/CORS_ORIGINS
+        value: https://copd.example.com
+  - target: { kind: Service, name: mosquitto }
+    patch: |
+      - op: add
+        path: /spec/type
+        value: LoadBalancer
+  - target: { kind: Ingress, name: copd }
+    patch: |
+      - op: add
+        path: /metadata/annotations/cert-manager.io~1cluster-issuer
+        value: letsencrypt-prod
+      - op: replace
+        path: /spec/rules/0/host
+        value: copd.example.com
+      - op: add
+        path: /spec/tls
+        value:
+          - hosts: [copd.example.com]
+            secretName: copd-tls

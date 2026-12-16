@@ -1,0 +1,22 @@
+# Chỉ public /api và /health; /metrics không đi qua Ingress (chỉ Prometheus trong cluster đọc được).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: copd
+  annotations:
+    nginx.ingress.kubernetes.io/limit-rps: "20"
+    nginx.ingress.kubernetes.io/proxy-body-size: 200k
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: copd.localtest.me
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: backend, port: { number: 80 } }
+          - path: /health
+            pathType: Exact
+            backend:
+              service: { name: backend, port: { number: 80 } }

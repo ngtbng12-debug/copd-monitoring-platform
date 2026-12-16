@@ -1,0 +1,106 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mosquitto-config
+data:
+  mosquitto.conf: |
+    listener 1883
+    allow_anonymous false
+    password_file /mosquitto/auth/passwd
+    acl_file /mosquitto/config/acl
+    persistence false
+    log_dest stdout
+    max_packet_size 16384
+  acl: |
+    user backend
+    topic read copd/#
+    topic read $SYS/#
+
+    user device
+    topic write copd/+/data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mosquitto
+  labels: { app: mosquitto }
+spec:
+  selector: { app: mosquitto }
+  ports:
+    - name: mqtt
+      port: 1883
+      targetPort: 1883
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mosquitto
+  labels: { app: mosquitto }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: mosquitto }
+  template:
+    metadata:
+      labels: { app: mosquitto }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1883
+        runAsGroup: 1883
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        # Băm mật khẩu từ Secret vào emptyDir -> container chính không cần quyền root.
+        - name: gen-passwd
+          image: eclipse-mosquitto:2.0
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              install -m 0700 /dev/null /mosquitto/auth/passwd
+              mosquitto_passwd -b /mosquitto/auth/passwd backend "$MQTT_BACKEND_PASSWORD"
+              mosquitto_passwd -b /mosquitto/auth/passwd device "$MQTT_DEVICE_PASSWORD"
+          env:
+            - name: MQTT_BACKEND_PASSWORD
+              valueFrom: { secretKeyRef: { name: copd-secrets, key: MQTT_BACKEND_PASSWORD } }
+            - name: MQTT_DEVICE_PASSWORD
+              valueFrom: { secretKeyRef: { name: copd-secrets, key: MQTT_DEVICE_PASSWORD } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 100m, memory: 64Mi }
+          volumeMounts:
+            - { name: auth, mountPath: /mosquitto/auth }
+      containers:
+        - name: mosquitto
+          image: eclipse-mosquitto:2.0
+          command: ["mosquitto", "-c", "/mosquitto/config/mosquitto.conf"]
+          ports:
+            - containerPort: 1883
+          readinessProbe:
+            tcpSocket: { port: 1883 }
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: 1883 }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: config, mountPath: /mosquitto/config }
+            - { name: auth, mountPath: /mosquitto/auth }
+      volumes:
+        - name: config
+          configMap: { name: mosquitto-config }
+        - name: auth
+          emptyDir: { medium: Memory }

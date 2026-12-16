@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: copd
+  labels:
+    # Pod Security Standards mức "restricted": cấm container root, privilege escalation...
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+data:
+  NODE_ENV: production
+  PORT: "3000"
+  MQTT_URL: mqtt://mosquitto:1883
+  MQTT_TOPIC: copd/+/data
+  MQTT_SHARED_GROUP: backend   # nhiều replica chia tải bản tin, không xử lý trùng
+  CORS_ORIGINS: "*"

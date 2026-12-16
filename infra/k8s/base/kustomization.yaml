@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: copd
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: copd-monitoring-platform
+    includeSelectors: false
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - postgres.yaml
+  - mosquitto.yaml
+  - backend.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
