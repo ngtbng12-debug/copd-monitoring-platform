@@ -1,0 +1,9 @@
+# Mặc định chỉ hiển thị trên giao diện Alertmanager (http://localhost:9093).
+# Để nhận qua Telegram/Email/Slack: thêm receiver tương ứng, đọc token từ file/secret, không commit vào git.
+route:
+  receiver: default
+  group_by: [alertname]
+  group_wait: 30s
+  repeat_interval: 4h
+receivers:
+  - name: default

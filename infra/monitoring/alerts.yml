@@ -1,0 +1,69 @@
+groups:
+  - name: copd-platform
+    rules:
+      - alert: BackendDown
+        expr: up{job="backend"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "Backend COPD không phản hồi /metrics quá 1 phút"
+          runbook: "docs/runbook.md#backend-down"
+
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "PostgreSQL không truy cập được"
+          runbook: "docs/runbook.md#postgres-down"
+
+      - alert: MqttDisconnected
+        expr: copd_mqtt_connected == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Backend mất kết nối MQTT broker -> dữ liệu thiết bị không được lưu"
+          runbook: "docs/runbook.md#mqtt-disconnected"
+
+      - alert: DeviceSilent
+        expr: time() - copd_device_last_seen_timestamp_seconds > 120
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "Thiết bị {{ $labels.device_id }} không gửi dữ liệu > 2 phút"
+          runbook: "docs/runbook.md#device-silent"
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(copd_http_request_duration_seconds_count{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(copd_http_request_duration_seconds_count[5m])), 1e-9) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Hơn 5% request trả lỗi 5xx"
+
+      - alert: HighLatencyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(copd_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 độ trễ API > 1 giây"
+
+      - alert: InvalidMqttPayloadSpike
+        expr: sum(rate(copd_mqtt_messages_total{result=~"invalid_.*"}[5m])) > 0.5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Nhiều bản tin MQTT sai định dạng (firmware lỗi hoặc có kẻ gửi rác)"
+
+      - alert: BruteForceSuspected
+        expr: increase(copd_auth_failures_total[5m]) > 30
+        labels: { severity: warning }
+        annotations:
+          summary: "Đăng nhập sai > 30 lần / 5 phút"
+
+      - alert: PatientCriticalAlert
+        expr: increase(copd_alerts_created_total{type=~"SpO2|SOS_APP"}[2m]) > 0
+        labels: { severity: info }
+        annotations:
+          summary: "Có cảnh báo SpO2/SOS của bệnh nhân (cảnh báo nghiệp vụ)"
