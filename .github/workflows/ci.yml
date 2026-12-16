@@ -37,16 +37,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: gitleaks/gitleaks-action@v2
+      # Chạy CLI quét toàn bộ lịch sử git (action chính thức lỗi ở lần push đầu
+      # vì commit gốc không có parent).
+      - name: Quét toàn bộ lịch sử bằng gitleaks
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar xz gitleaks
+          ./gitleaks git --redact --verbose --exit-code 1 .
 
   iac-scan:
     name: Quét cấu hình IaC (Trivy config)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: aquasecurity/trivy-action@0.29.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: config
           scan-ref: .
@@ -91,7 +96,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Quét lỗ hổng image (Trivy)
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ env.IMAGE }}:${{ github.sha }}
           severity: CRITICAL,HIGH
@@ -136,7 +141,7 @@ jobs:
           arduino-cli config init --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core update-index
           arduino-cli core install esp32:esp32
-          arduino-cli lib install PubSubClient U8g2 "DFRobot_BloodOxygen_S"
+          arduino-cli lib install PubSubClient U8g2 "DFRobot_BloodOxygen_S" "DFRobot_RTU"
       - name: Compile
         run: |
           cp firmware/copd_monitor/secrets.example.h firmware/copd_monitor/secrets.h
