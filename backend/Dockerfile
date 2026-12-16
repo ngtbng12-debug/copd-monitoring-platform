@@ -12,7 +12,10 @@ ENV NODE_ENV=production \
     APP_VERSION=${APP_VERSION} \
     PORT=3000
 WORKDIR /app
-RUN apk add --no-cache tini
+# Gỡ npm/npx/corepack khỏi image chạy: runtime không cần, và chúng kéo theo
+# dependency có CVE (cross-spawn, brace-expansion).
+RUN apk add --no-cache tini \
+ && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node package.json ./
 COPY --chown=node:node src ./src

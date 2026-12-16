@@ -1,0 +1,8 @@
+# Dùng bộ luật mặc định của gitleaks, chỉ bỏ qua giá trị giả trong unit test
+# (JWT_SECRET trong test, không phải secret thật).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Giá trị giả dùng trong unit test"
+paths = ['''backend/test/''']
