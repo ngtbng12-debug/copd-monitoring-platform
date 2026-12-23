@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1.7
 # ---- deps: chỉ cài dependency production, tận dụng cache layer ----
-FROM node:22-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 
 # ---- runtime: image nhỏ, chạy user không phải root ----
-FROM node:22-alpine AS runtime
+FROM node:26-alpine AS runtime
 ARG APP_VERSION=dev
 ENV NODE_ENV=production \
     APP_VERSION=${APP_VERSION} \
