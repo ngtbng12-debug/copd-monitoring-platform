@@ -21,7 +21,7 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
-    "mqtt": "^5.10.3",
+    "mqtt": "^5.18.1",
     "pg": "^8.13.1",
     "prom-client": "^15.1.3"
   },
